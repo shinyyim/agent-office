@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Office — Workflow v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --black: #0a0a0a;
+    --white: #f0efe9;
+    --grey: #555;
+    --dim: #2a2a2a;
+    --faint: #1a1a1a;
+  }
+
+  body {
+    background: var(--black);
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6vh 6vw;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    width: 100%;
+    max-width: 1100px;
+    display: flex;
+    flex-direction: column;
+    gap: 8vh;
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+
+  .label {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--grey);
+  }
+
+  h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 14px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    font-weight: 400;
+  }
+
+  /* ─── Loop Diagram ─── */
+  .loop {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  .loop-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(28px, 4vw, 48px);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-bottom: 4vh;
+    color: var(--grey);
+  }
+
+  .cycle {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+  }
+
+  .node {
+    background: var(--faint);
+    padding: clamp(20px, 3vw, 40px);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    position: relative;
+    transition: background 0.3s;
+  }
+
+  .node:hover {
+    background: var(--dim);
+  }
+
+  .node-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(36px, 5vw, 64px);
+    line-height: 1;
+    color: var(--dim);
+    transition: color 0.3s;
+  }
+
+  .node:hover .node-num {
+    color: var(--grey);
+  }
+
+  .node-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(22px, 2.5vw, 32px);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .node-desc {
+    font-weight: 300;
+    font-size: clamp(12px, 1.1vw, 14px);
+    line-height: 1.5;
+    color: var(--grey);
+    max-width: 240px;
+  }
+
+  .node-arrow {
+    position: absolute;
+    right: -8px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    color: var(--dim);
+    z-index: 1;
+  }
+
+  .node:last-child .node-arrow { display: none; }
+
+  /* ─── Repeat indicator ─── */
+  .repeat {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 3vh;
+    padding-top: 3vh;
+    border-top: 1px solid var(--dim);
+  }
+
+  .repeat-arrow {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    color: var(--dim);
+  }
+
+  .repeat-text {
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--grey);
+  }
+
+  /* ─── Primitives ─── */
+  .primitives {
+    display: flex;
+    flex-direction: column;
+    gap: 3vh;
+  }
+
+  .prim-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(28px, 4vw, 48px);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--grey);
+  }
+
+  .prim-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+  }
+
+  .prim {
+    background: var(--faint);
+    padding: clamp(16px, 2vw, 28px);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: background 0.3s;
+  }
+
+  .prim:hover { background: var(--dim); }
+
+  .prim-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(18px, 2vw, 26px);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .prim-trigger {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--grey);
+  }
+
+  .prim-output {
+    font-weight: 300;
+    font-size: clamp(11px, 1vw, 13px);
+    color: var(--grey);
+    line-height: 1.4;
+    margin-top: auto;
+    border-top: 1px solid var(--dim);
+    padding-top: 8px;
+  }
+
+  /* ─── Footer ─── */
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-top: 1px solid var(--dim);
+    padding-top: 2vh;
+  }
+
+  @media (max-width: 768px) {
+    .cycle { grid-template-columns: repeat(2, 1fr); }
+    .prim-grid { grid-template-columns: repeat(2, 1fr); }
+    .node-arrow { display: none; }
+  }
+
+  @media (max-width: 480px) {
+    .cycle { grid-template-columns: 1fr; }
+    .prim-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <div class="header">
+    <h1>Agent Office</h1>
+    <span class="label">Working Platform — Workflow</span>
+  </div>
+
+  <!-- Behavior Loop -->
+  <div class="loop">
+    <span class="loop-title">Autonomous Behavior Loop</span>
+    <div class="cycle">
+      <div class="node">
+        <span class="node-num">01</span>
+        <span class="node-title">Decide</span>
+        <p class="node-desc">Agent calls AI every 15–45s to choose its next action.</p>
+        <span class="node-arrow">→</span>
+      </div>
+      <div class="node">
+        <span class="node-num">02</span>
+        <span class="node-title">Move</span>
+        <p class="node-desc">Pathfinds to the relevant zone — desk, meeting room, lounge.</p>
+        <span class="node-arrow">→</span>
+      </div>
+      <div class="node">
+        <span class="node-num">03</span>
+        <span class="node-title">Act</span>
+        <p class="node-desc">Executes the action. Type, converse, join a meeting, idle.</p>
+        <span class="node-arrow">→</span>
+      </div>
+      <div class="node">
+        <span class="node-num">04</span>
+        <span class="node-title">Produce</span>
+        <p class="node-desc">Output surfaces visually. Chat bubbles, notes, deliverables.</p>
+      </div>
+    </div>
+    <div class="repeat">
+      <span class="repeat-arrow">↻</span>
+      <span class="repeat-text">Loop repeats continuously — no human prompting required</span>
+    </div>
+  </div>
+
+  <!-- Collaboration Primitives -->
+  <div class="primitives">
+    <span class="prim-title">Collaboration Primitives</span>
+    <div class="prim-grid">
+      <div class="prim">
+        <span class="prim-name">Conversation</span>
+        <span class="prim-trigger">Trigger: Proximity</span>
+        <span class="prim-output">→ Chat exchange visible as bubbles</span>
+      </div>
+      <div class="prim">
+        <span class="prim-name">Meeting</span>
+        <span class="prim-trigger">Trigger: Agenda</span>
+        <span class="prim-output">→ Structured notes with decisions</span>
+      </div>
+      <div class="prim">
+        <span class="prim-name">Delegation</span>
+        <span class="prim-trigger">Trigger: Domain gap</span>
+        <span class="prim-output">→ Task assigned to capable agent</span>
+      </div>
+      <div class="prim">
+        <span class="prim-name">Deep Work</span>
+        <span class="prim-trigger">Trigger: Assigned task</span>
+        <span class="prim-output">→ Progress on deliverable at desk</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span class="label">Decide → Move → Act → Produce → Repeat</span>
+    <span class="label">2026</span>
+  </div>
+
+</div>
+
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"}}
+</script>
+</head><body>
+<pre id="log"></pre>
+<script type="module">
+const log = s => { document.getElementById('log').textContent += s + '\n'; console.log(s); };
+
+try {
+  log('1. Importing THREE...');
+  const THREE = await import('three');
+  log('   OK');
+
+  log('2. Importing Constants...');
+  const { COLORS, ZONES, AGENTS, CAMERA } = await import('./js/utils/Constants.js');
+  log('   ZONES: ' + ZONES.length + ', AGENTS: ' + AGENTS.length);
+
+  log('3. Importing Furniture...');
+  const Furn = await import('./js/office/Furniture.js');
+  log('   exports: ' + Object.keys(Furn).join(', '));
+
+  log('4. Importing AgentRenderer...');
+  const { buildAgentMesh } = await import('./js/agents/AgentRenderer.js');
+  log('   OK');
+
+  log('5. Testing buildAgentMesh for each animal...');
+  for (const a of AGENTS) {
+    try {
+      const mesh = buildAgentMesh(a.color, a.animal);
+      log('   ' + a.name + ' (' + a.animal + '): ' + mesh.children.length + ' parts');
+    } catch(e) {
+      log('   FAIL ' + a.name + ': ' + e.message);
+    }
+  }
+
+  log('6. Importing SceneManager...');
+  // Can't fully test without canvas, but import should work
+  const { SceneManager } = await import('./js/scene/SceneManager.js');
+  log('   OK');
+
+  log('7. Importing OfficeLayout...');
+  const { OfficeLayout } = await import('./js/office/OfficeLayout.js');
+  log('   OK');
+
+  log('8. Creating test scene...');
+  const scene = new THREE.Scene();
+  const office = new OfficeLayout(scene);
+  log('   deskPositions: ' + Object.keys(office.deskPositions).join(', '));
+  log('   conferenceSeats: ' + office.conferenceSeats.length);
+
+  log('\nALL OK');
+} catch(e) {
+  log('ERROR: ' + e.message);
+  log(e.stack);
+}
+</script>
+</body></html>

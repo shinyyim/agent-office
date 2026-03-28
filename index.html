@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SHNY Office</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+  <!-- Three.js canvas -->
+  <div id="scene-container">
+    <canvas id="canvas"></canvas>
+    <div id="label-overlay"></div>
+  </div>
+
+  <!-- Status bar -->
+  <header id="status-bar">
+    <div class="status-left">
+      <span class="logo">SHNY OFFICE</span>
+    </div>
+    <nav class="status-center" id="agent-pills">
+      <button class="agent-pill" data-agent="aria">
+        <span class="pill-dot" style="--dot-color: #e8553a"></span>
+        <span class="pill-name">Aria</span>
+      </button>
+      <button class="agent-pill" data-agent="ben">
+        <span class="pill-dot" style="--dot-color: #3aaa6e"></span>
+        <span class="pill-name">Ben</span>
+      </button>
+      <button class="agent-pill" data-agent="clara">
+        <span class="pill-dot" style="--dot-color: #5a8aaa"></span>
+        <span class="pill-name">Clara</span>
+      </button>
+      <button class="agent-pill" data-agent="dave">
+        <span class="pill-dot" style="--dot-color: #bba040"></span>
+        <span class="pill-name">Dave</span>
+      </button>
+      <button class="agent-pill" data-agent="elena">
+        <span class="pill-dot" style="--dot-color: #aa5090"></span>
+        <span class="pill-name">Elena</span>
+      </button>
+      <button class="agent-pill" data-agent="frank">
+        <span class="pill-dot" style="--dot-color: #40a0a0"></span>
+        <span class="pill-name">Frank</span>
+      </button>
+    </nav>
+    <div class="status-right">
+      <button id="call-meeting-btn">CALL MEETING</button>
+      <span class="clock" id="clock">09:00</span>
+      <span class="day" id="day">Day 1</span>
+    </div>
+  </header>
+
+  <!-- Right sidebar: unified panel -->
+  <aside id="right-panel" class="panel-closed">
+    <div class="panel-header">
+      <div class="panel-header-left">
+        <span class="transcript-indicator" id="transcript-indicator"></span>
+        <span class="panel-header-title" id="panel-chat-title">CHAT</span>
+      </div>
+      <button id="panel-close">CLOSE</button>
+    </div>
+
+    <!-- Agent info section (hidden when no agent selected) -->
+    <div id="panel-agent-info" class="panel-agent-info hidden">
+      <!-- Fixed top: 3D preview + identity (always visible) -->
+      <div class="panel-agent-top">
+        <div class="panel-section panel-preview">
+          <canvas id="agent-preview-canvas"></canvas>
+        </div>
+        <div class="panel-section panel-identity">
+          <div class="panel-agent-color" id="panel-color"></div>
+          <div class="panel-identity-info">
+            <h2 class="panel-name" id="panel-name">&mdash;</h2>
+            <p class="panel-role" id="panel-role">&mdash;</p>
+          </div>
+          <button id="dm-chat-btn">CHAT</button>
+        </div>
+      </div>
+
+      <!-- Agent status view (default) -->
+      <div id="panel-agent-status">
+        <div class="panel-inner">
+          <div class="panel-section">
+            <span class="panel-label">Status</span>
+            <div class="panel-status">
+              <span class="status-badge" id="panel-state">Idle</span>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <span class="panel-label">Current Task</span>
+            <p class="panel-task" id="panel-task">&mdash;</p>
+          </div>
+
+          <div class="panel-section panel-log-section">
+            <span class="panel-label">Activity</span>
+            <ul class="panel-log" id="panel-log">
+              <li><time>09:00</time><span>Arrived at office</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Agent DM chat view (hidden by default) -->
+      <div id="panel-agent-dm" class="hidden">
+        <div class="panel-dm-body" id="dm-body">
+          <div class="chat-messages" id="dm-messages"></div>
+        </div>
+        <div id="dm-input-bar">
+          <input type="text" id="dm-input" placeholder="Direct message..." autocomplete="off" />
+          <button id="dm-send">&rarr;</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat section (always visible when no agent) -->
+    <div id="panel-chat">
+      <div class="panel-chat-body" id="chat-body">
+        <div class="chat-messages" id="chat-messages"></div>
+      </div>
+      <div id="chat-input-bar">
+        <input type="text" id="chat-input" placeholder="Type a message... ( /aria, /all )" autocomplete="off" />
+        <button id="chat-send">&rarr;</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Chat toggle button -->
+  <button id="chat-toggle">CHAT</button>
+
+  <!-- Schedule panel (left sidebar) -->
+  <aside id="schedule-panel" class="schedule-closed">
+    <div class="schedule-header">
+      <span class="schedule-title">SCHEDULE</span>
+      <button id="schedule-close">CLOSE</button>
+    </div>
+    <div class="schedule-body">
+      <form id="schedule-form">
+        <div class="schedule-field">
+          <label>TIME</label>
+          <input type="text" id="sched-time" placeholder="10:00" autocomplete="off" />
+        </div>
+        <div class="schedule-field">
+          <label>AGENTS</label>
+          <div class="schedule-agents" id="sched-agents">
+            <label class="sched-agent-check"><input type="checkbox" value="aria"><span style="--dot-color:#e8553a" class="sched-dot"></span>Aria</label>
+            <label class="sched-agent-check"><input type="checkbox" value="ben"><span style="--dot-color:#3aaa6e" class="sched-dot"></span>Ben</label>
+            <label class="sched-agent-check"><input type="checkbox" value="clara"><span style="--dot-color:#5a8aaa" class="sched-dot"></span>Clara</label>
+            <label class="sched-agent-check"><input type="checkbox" value="dave"><span style="--dot-color:#bba040" class="sched-dot"></span>Dave</label>
+            <label class="sched-agent-check"><input type="checkbox" value="elena"><span style="--dot-color:#aa5090" class="sched-dot"></span>Elena</label>
+            <label class="sched-agent-check"><input type="checkbox" value="frank"><span style="--dot-color:#40a0a0" class="sched-dot"></span>Frank</label>
+          </div>
+        </div>
+        <div class="schedule-field">
+          <label>LOCATION</label>
+          <div class="schedule-location" id="sched-location">
+            <label class="sched-radio"><input type="radio" name="location" value="conference" checked>Meeting Room</label>
+            <label class="sched-radio"><input type="radio" name="location" value="lounge">Lounge</label>
+          </div>
+        </div>
+        <div class="schedule-field">
+          <label>LABEL</label>
+          <input type="text" id="sched-label" placeholder="Design review" autocomplete="off" />
+        </div>
+        <button type="submit" id="sched-add">+ ADD EVENT</button>
+      </form>
+      <div class="schedule-list" id="schedule-list"></div>
+    </div>
+  </aside>
+
+  <!-- Schedule toggle button -->
+  <button id="schedule-toggle">SCHEDULE</button>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

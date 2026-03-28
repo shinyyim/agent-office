@@ -1,0 +1,17 @@
+{
+  "name": "agent-office",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "clip": "node scripts/clip.js",
+    "ref": "node scripts/ref.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^17.3.1",
+    "express": "^4.18.2",
+    "jsdom": "^29.0.1",
+    "turndown": "^7.2.2"
+  }
+}

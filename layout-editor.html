@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Layout Editor</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;font-family:'Space Grotesk',sans-serif;background:#f5f5f3;overflow:hidden;color:#1a1a1a}
+#c{position:fixed;inset:0}
+canvas{display:block}
+
+#panel{
+  position:fixed;top:12px;right:12px;width:260px;
+  background:rgba(255,255,255,0.9);backdrop-filter:blur(20px);
+  border:1px solid #ecefec;padding:16px;z-index:10;
+  font-size:12px;max-height:calc(100vh - 24px);overflow-y:auto;
+}
+#panel h2{font-size:14px;font-weight:600;margin-bottom:12px;letter-spacing:-0.3px}
+.zone-block{margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid #ecefec}
+.zone-block:last-child{border-bottom:none}
+.zone-name{font-weight:600;font-size:13px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.zone-dot{width:10px;height:10px;display:inline-block}
+.row{display:flex;gap:8px;margin-bottom:4px;align-items:center}
+.row label{width:16px;color:#999;font-size:11px}
+.row input{flex:1;border:1px solid #ddd;padding:4px 6px;font-family:inherit;font-size:12px;width:60px}
+#output{
+  position:fixed;bottom:12px;left:12px;right:12px;
+  background:rgba(255,255,255,0.9);backdrop-filter:blur(20px);
+  border:1px solid #ecefec;padding:12px;z-index:10;
+}
+#output pre{font-size:10px;font-family:'IBM Plex Mono',monospace;white-space:pre-wrap;max-height:120px;overflow-y:auto}
+button{
+  background:#1a1a1a;color:#fff;border:none;padding:6px 14px;
+  font-family:inherit;font-size:11px;cursor:pointer;letter-spacing:0.5px;
+  text-transform:uppercase;font-weight:500;
+}
+button:hover{background:#333}
+#hud{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);font-size:10px;color:#999;letter-spacing:0.5px;z-index:5}
+.selected-zone{background:rgba(0,0,0,0.04)}
+</style>
+</head>
+<body>
+<div id="c"></div>
+
+<div id="panel">
+  <h2>LAYOUT EDITOR</h2>
+  <div id="zones"></div>
+  <button onclick="copyOutput()" style="margin-top:8px;width:100%">COPY ZONES TO CLIPBOARD</button>
+</div>
+
+<div id="output">
+  <pre id="code"></pre>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ── Current zone data (edit these!) ──
+const zones = [
+  { id:'workspace-a', name:'Engineering',   color:0x8bbde0, side:0x4a7ea8, pos:[0, 2.0, 0],     size:[12,9] },
+  { id:'conference',  name:'Meeting Room',  color:0x9ad4b8, side:0x5a987a, pos:[-7, 3.5, -5.5], size:[9,7] },
+  { id:'workspace-b', name:'Design Studio', color:0xf0dca0, side:0xc4a45a, pos:[5, 3.2, -5.5],  size:[9,7] },
+  { id:'lounge',      name:'Lounge',        color:0xb0b0d8, side:0x6a6a98, pos:[8, 2.7, 4],     size:[9,7] },
+  { id:'research',    name:'Research Lab',  color:0xd4c0a8, side:0x988068, pos:[-2, 4.5, -11],  size:[9,7] },
+];
+
+// ── Scene ──
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf0eee8);
+
+const cam = new THREE.PerspectiveCamera(40, innerWidth/innerHeight, 0.1, 500);
+cam.position.set(30, 28, 30);
+
+const ren = new THREE.WebGLRenderer({ antialias: true });
+ren.setSize(innerWidth, innerHeight);
+ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+ren.shadowMap.enabled = true;
+ren.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById('c').appendChild(ren.domElement);
+
+const ctrl = new OrbitControls(cam, ren.domElement);
+ctrl.enableDamping = true;
+ctrl.dampingFactor = 0.08;
+ctrl.target.set(0, 2, 0);
+ctrl.maxPolarAngle = Math.PI / 2.2;
+
+// Lights
+scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+sun.position.set(20, 30, 15);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -35; sun.shadow.camera.right = 35;
+sun.shadow.camera.top = 35; sun.shadow.camera.bottom = -35;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xd8e4f0, 0.3);
+fill.position.set(-15, 18, -10);
+scene.add(fill);
+
+// ── Build platforms ──
+const mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
+const platformGroups = [];
+const labels = [];
+
+function buildPlatforms() {
+  // Remove old
+  platformGroups.forEach(g => scene.remove(g));
+  platformGroups.length = 0;
+  labels.forEach(l => scene.remove(l));
+  labels.length = 0;
+
+  zones.forEach(z => {
+    const g = new THREE.Group();
+    const [x, y, zz] = z.pos;
+    const [w, d] = z.size;
+    g.position.set(x, y, zz);
+
+    // Top
+    const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.2, d), mat(z.color));
+    top.position.y = -0.1; top.receiveShadow = true; top.castShadow = true;
+    g.add(top);
+
+    // Sides
+    const sideH = 2.5;
+    const front = new THREE.Mesh(new THREE.BoxGeometry(w, sideH, 0.15), mat(z.side));
+    front.position.set(0, -0.2 - sideH/2, d/2); front.castShadow = true; g.add(front);
+    const right = new THREE.Mesh(new THREE.BoxGeometry(0.15, sideH, d), mat(darken(z.side, 0.15)));
+    right.position.set(w/2, -0.2 - sideH/2, 0); right.castShadow = true; g.add(right);
+    const left = new THREE.Mesh(new THREE.BoxGeometry(0.15, sideH, d), mat(z.side));
+    left.position.set(-w/2, -0.2 - sideH/2, 0); left.castShadow = true; g.add(left);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(w, sideH, 0.15), mat(darken(z.side, 0.15)));
+    back.position.set(0, -0.2 - sideH/2, -d/2); back.castShadow = true; g.add(back);
+    const bottom = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), mat(darken(z.side, 0.25)));
+    bottom.position.y = -0.2 - sideH - 0.05; g.add(bottom);
+
+    // Label sprite
+    const canvas2d = document.createElement('canvas');
+    canvas2d.width = 256; canvas2d.height = 64;
+    const ctx = canvas2d.getContext('2d');
+    ctx.fillStyle = '#1a1a1a';
+    ctx.font = 'bold 24px Space Grotesk, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(z.name, 128, 32);
+    const tex = new THREE.CanvasTexture(canvas2d);
+    const spriteMat = new THREE.SpriteMaterial({ map: tex, depthTest: false });
+    const sprite = new THREE.Sprite(spriteMat);
+    sprite.position.set(x, y + 1.5, zz);
+    sprite.scale.set(4, 1, 1);
+    scene.add(sprite);
+    labels.push(sprite);
+
+    scene.add(g);
+    platformGroups.push(g);
+  });
+}
+
+function darken(hex, amount) {
+  const r = Math.max(0, ((hex >> 16) & 0xff) * (1 - amount));
+  const gr = Math.max(0, ((hex >> 8) & 0xff) * (1 - amount));
+  const b = Math.max(0, (hex & 0xff) * (1 - amount));
+  return (Math.round(r) << 16) | (Math.round(gr) << 8) | Math.round(b);
+}
+
+buildPlatforms();
+
+// ── UI Panel ──
+const zonesDiv = document.getElementById('zones');
+
+function buildUI() {
+  zonesDiv.innerHTML = '';
+  zones.forEach((z, i) => {
+    const hex = '#' + z.color.toString(16).padStart(6, '0');
+    const block = document.createElement('div');
+    block.className = 'zone-block';
+    block.innerHTML = `
+      <div class="zone-name"><span class="zone-dot" style="background:${hex}"></span>${z.name}</div>
+      <div class="row"><label>X</label><input type="number" step="0.5" value="${z.pos[0]}" data-i="${i}" data-axis="0"></div>
+      <div class="row"><label>Y</label><input type="number" step="0.5" value="${z.pos[1]}" data-i="${i}" data-axis="1"></div>
+      <div class="row"><label>Z</label><input type="number" step="0.5" value="${z.pos[2]}" data-i="${i}" data-axis="2"></div>
+      <div class="row"><label>W</label><input type="number" step="1" value="${z.size[0]}" data-i="${i}" data-axis="w"></div>
+      <div class="row"><label>D</label><input type="number" step="1" value="${z.size[1]}" data-i="${i}" data-axis="d"></div>
+    `;
+    zonesDiv.appendChild(block);
+  });
+
+  zonesDiv.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const i = +inp.dataset.i;
+      const axis = inp.dataset.axis;
+      const v = parseFloat(inp.value);
+      if (isNaN(v)) return;
+      if (axis === 'w') zones[i].size[0] = v;
+      else if (axis === 'd') zones[i].size[1] = v;
+      else zones[i].pos[+axis] = v;
+      buildPlatforms();
+      updateCode();
+    });
+  });
+}
+
+function updateCode() {
+  const lines = zones.map(z => {
+    return `    position: [${z.pos[0]}, ${z.pos[1]}, ${z.pos[2]}],  size: [${z.size[0]}, ${z.size[1]}],  // ${z.name}`;
+  });
+  document.getElementById('code').textContent = lines.join('\n');
+}
+
+window.copyOutput = () => {
+  // Generate full ZONES replacement
+  const out = zones.map(z => {
+    return `    position: [${z.pos[0]}, ${z.pos[1]}, ${z.pos[2]}],\n    size: [${z.size[0]}, ${z.size[1]}],`;
+  }).join('\n---\n');
+  navigator.clipboard.writeText(document.getElementById('code').textContent);
+  alert('Copied!');
+};
+
+buildUI();
+updateCode();
+
+// ── Loop ──
+function animate() {
+  requestAnimationFrame(animate);
+  ctrl.update();
+  ren.render(scene, cam);
+}
+animate();
+
+addEventListener('resize', () => {
+  cam.aspect = innerWidth / innerHeight;
+  cam.updateProjectionMatrix();
+  ren.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
